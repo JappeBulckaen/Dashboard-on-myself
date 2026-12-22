@@ -495,6 +495,16 @@
     .detail-score-trends{ justify-content:flex-start; }
     .detail-kpi-heading{ align-items:center; flex-direction:row; }
     .period-label{ margin-top:4px; }
+    .back-button{ min-height:44px; padding:8px 0; }
+    .btn{ min-height:44px; }
+    .btn-delete{ min-height:44px; padding:8px; }
+    .kpi-menu-btn{
+      display:grid;
+      min-width:44px;
+      min-height:44px;
+      place-items:center;
+    }
+    .checkin-button{ min-height:44px; }
   }
 
   .kpi-card{

@@ -18,13 +18,13 @@ The page can be opened in a browser today, but it is not yet installable as a Pr
 
 MVP work remaining:
 
-- Refine and validate the mobile-first overview and domain-detail experience on real phone-sized screens.
-- Add secure push reminders after authenticated user flows and deployed HTTPS origins are in place.
 - Add authentication and enforce per-user data isolation before storing real personal data.
+- Refine and validate the mobile-first overview and domain-detail experience on real phone-sized screens.
 - Prepare PWA installation assets and offline/error states, then deploy the frontend and API on secure, reachable origins.
 - Expand frontend/mobile tests and pilot with sample data; address backups, monitoring, and account recovery before a broader public release.
+- Add push reminders only after authenticated user flows and deployed HTTPS origins are in place.
 
-The backend foundation and API have passed the existing backend regression suite (37 tests as of October 2026). As a planning estimate rather than a commitment, a private, usable MVP is likely to require a few focused weeks of implementation, followed by additional release hardening for a public launch.
+The backend foundation and API have passed the existing backend regression suite (37 tests as of October 2026). The six-month roadmap below is a planning target, not a delivery commitment: aim for a secure private beta and a store-distribution decision, with a store submission only if the product and release-readiness gates are met. A paid public launch or revenue within that period is not assumed.
 
 ## Planned Product Pivot: Life-Domain Overview
 
@@ -39,6 +39,36 @@ The first version is planned as an installable Progressive Web App (PWA), keepin
 - A check-in KPI score is Yes answers divided by expected scheduled dates in the calendar month. The first supported schedules are daily, weekdays, and selected weekdays on an anchored every-two-weeks cycle. An unanswered past expected date counts as No.
 - A domain score is the equal-weight average of the available KPI percentages. Numeric KPIs without a recorded value are excluded; if no KPI has a score, show no score.
 - Compare the last completed calendar month with the preceding completed month for MoM, and with the matching month one year earlier for YoY. Show the difference in percentage points (for example, 53% to 65% is +12 pp).
+
+### Data Ownership and Future Social Features
+
+The product's core data-ownership rule is that a person's data always belongs to that individual user. In v1, each user's domains, KPIs, facts, and check-ins must be private to that user by default and isolated by authenticated API access. The current shared demo account is development-only and must be replaced before real personal data is used.
+
+Social interaction is a possible v2 direction, not part of the current MVP:
+
+- Let users optionally cheer on friends, encourage them, and celebrate streaks together.
+- Explore common goals as explicit collaborative objects.
+- Keep personal goals and check-in records owned by their individual users. Any sharing must be opt-in, limited to selected information, and revocable; joining a group must not grant access to someone's entire personal dashboard.
+
+The first release does not need a social feed, messaging, friend graph, or group administration. Before designing those features, validate the desired sharing model with users and then add the smallest permission model that supports it.
+
+### Mobile Distribution Strategy
+
+The near-term strategy is web-first: continue with the current HTML/CSS/JavaScript frontend and FastAPI/PostgreSQL API, make the experience mobile-friendly, and target an installable PWA. The current project is not yet a PWA: it still needs HTTPS deployment, a manifest, app icons, and service-worker behavior.
+
+Do not plan a full native rewrite now. If store distribution or native capabilities become important after the alpha, evaluate a Capacitor shell to reuse the web UI on iOS and Android; an Android Trusted Web Activity is another web-based distribution option. A store wrapper is not a guarantee of acceptance: the app still needs a useful, complete experience, and current store review rules must be checked before submission. Choose a full native client only if validated product needs cannot be served well by the PWA or a hybrid shell.
+
+Store subscriptions also affect architecture and economics. If paid digital features are sold inside store-distributed apps, Apple and Google generally require their in-app billing systems, with regional exceptions and programs that can change. Decide pricing only after validating recurring user value, and verify the rules for the target storefronts before implementing billing.
+
+### Six-Month Roadmap (Planning Window: January-June 2027)
+
+This sequence is an estimate, not a promise. The primary goal is a safe, useful private beta; a public paid launch is not a prerequisite or guaranteed outcome.
+
+1. **January - secure the private alpha.** Decide and document the v1 ownership boundary: each account can access only its own data, with no social sharing. Add authentication and enforce ownership across every API route and related database query. Make the API origin environment-configurable, deploy the frontend and API over HTTPS, and test that one user cannot access another user's data. Continue phone-sized UI validation and add focused frontend/API tests.
+2. **February-March - make the web app installable and pilot it.** Add the PWA manifest, icons, and a service worker with clear offline and error states. Avoid offline writes until their synchronization and conflict behavior are designed. Add operational basics such as backups, monitoring, account recovery, and user data export/deletion. Invite a small group to use the app and measure whether the core overview and check-ins lead to repeat use.
+3. **By the end of March - make a distribution decision.** Test the PWA on real iOS Safari and Android Chrome devices. If store presence is a real user or business requirement, build a small Capacitor proof of concept and test its login, navigation, and notification needs. Prefer the PWA if it meets user needs; do not commit to a native rewrite without evidence.
+4. **April-May - deepen the chosen path.** Continue improving the PWA if it serves the beta. If store distribution is justified, package the web experience with Capacitor, implement only the required native integrations (for example, push notifications and deep links), and test through private iOS and Android release channels. Validate a pricing hypothesis before building subscriptions; if subscriptions are justified, design cross-platform entitlements and implement billing in line with the applicable store rules.
+5. **June - apply a release gate.** Review stability, mobile usability, privacy disclosures, data isolation, backups, support and account deletion, and any billing flows. A private beta or initial store submission is a possible target only if these checks pass; review approval and revenue are not guaranteed. Keep social features outside v1 unless the product direction is explicitly revisited.
 
 The initial implementation slice adds life domains, requires a domain and progress direction when creating a numeric KPI, and preserves existing KPI CRUD. Existing KPIs are migrated to Other so they can be reassigned instead of being classified by guesswork. The domain API supports renaming/reordering domains and returns monthly KPI scores with MoM/YoY trends. The browser overview and domain detail view are implemented; numeric and scheduled Yes/No check-in KPI tracking are supported. Push reminders and longer-term history/reporting remain subsequent work.
 

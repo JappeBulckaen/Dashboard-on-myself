@@ -46,7 +46,7 @@ function formatChange(change, label){
   const rounded = Math.round(change);
   const sign = rounded > 0 ? '+' : '';
   const state = rounded > 0 ? 'trend-up' : rounded < 0 ? 'trend-down' : 'trend-flat';
-  return `<span class="trend-item ${state}">Δ ${label}: ${sign}${rounded}%</span>`;
+  return `<span class="trend-item ${state}">Δ ${label}: ${sign}${rounded} pp</span>`;
 }
 
 function renderSkeleton(){
