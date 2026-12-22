@@ -6,94 +6,111 @@
 <style>
   @page { size: A4; margin: 13mm; }
   * { box-sizing: border-box; }
-  body { margin: 0; color: #172b35; font: 10pt/1.35 "Segoe UI", Arial, sans-serif; background: #fff; }
+  body { margin: 0; color: #172b35; font: 10pt/1.35 "Segoe UI", Arial, sans-serif; background: #e8eeeb; }
+  .page { width: 210mm; min-height: 297mm; margin: 12px auto; padding: 13mm; background: #fff; }
+  .page + .page { page-break-before: always; }
   .top { padding: 17px 20px 15px; color: #fff; background: #173b43; border-bottom: 5px solid #e6ad4f; }
   .eyebrow { color: #f1c56d; font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
   h1 { margin: 4px 0 3px; font: 25pt/1.05 Georgia, serif; }
+  h2 { margin: 12px 0 5px; color: #173b43; font-size: 12pt; }
+  p { margin: 4px 0 7px; }
+  .date { float: right; color: #dbe5e4; font-size: 8pt; }
   .subtitle { margin: 0; color: #e0eaeb; font-size: 10pt; }
-  .date { float: right; margin-top: 1px; color: #dbe5e4; font-size: 8pt; }
-  .status { display: flex; gap: 7px; margin: 12px 0; }
-  .pill { flex: 1; padding: 7px 9px; background: #f0f4f2; border-left: 3px solid #438674; }
-  .pill b { display: block; font-size: 9pt; }
+  .status, .columns, .issue { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 12px 0; }
+  .pill, .panel, .issue div { padding: 8px 10px; background: #f0f4f2; border-left: 3px solid #438674; }
+  .pill b, .issue b { display: block; font-size: 9pt; }
   .pill span { color: #52666b; font-size: 8pt; }
-  h2 { margin: 11px 0 4px; color: #173b43; font-size: 11pt; }
-  p { margin: 3px 0 6px; }
-  .flow { display: flex; align-items: center; gap: 5px; margin: 6px 0; padding: 8px; background: #f5f7f5; border: 1px solid #dce4df; text-align: center; }
-  .flow div { flex: 1; padding: 5px 3px; background: white; border: 1px solid #dce4df; font-weight: 600; }
+  .columns { grid-template-columns: 1fr 1fr; gap: 10px; margin: 5px 0; }
+  .panel { padding: 8px 10px; background: #f5f7f5; border: 1px solid #dce4df; }
+  ul { margin: 3px 0 0; padding-left: 17px; }
+  li { margin: 4px 0; }
+  .flow { display: flex; align-items: center; gap: 5px; margin: 7px 0; padding: 8px; background: #f0f4f2; border: 1px solid #dce4df; text-align: center; }
+  .flow div { flex: 1; padding: 6px 3px; background: white; border: 1px solid #dce4df; font-weight: 600; }
   .arrow { flex: 0 0 auto; color: #b6782d; font-weight: 700; }
-  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  ul { margin: 3px 0 0; padding-left: 16px; }
-  li { margin: 2px 0; }
-  .schema { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 9px; }
-  .schema div { padding: 4px 6px; background: #f5f7f5; border-left: 2px solid #438674; }
-  .schema b { color: #173b43; }
-  .note { margin-top: 5px; color: #52666b; font-size: 8pt; }
+  .warning { margin-top: 8px; padding: 8px 10px; background: #fff7e8; border-left: 3px solid #e6ad4f; }
+  .note { color: #52666b; font-size: 8pt; }
+  .page-two-title { margin: 0 0 3px; font: 23pt/1.05 Georgia, serif; color: #173b43; }
+  .roadmap { margin: 7px 0 12px; padding: 0; list-style: none; }
+  .roadmap li { margin: 0 0 7px; padding: 0 0 0 20px; position: relative; }
+  .roadmap li:before { content: "•"; position: absolute; left: 3px; color: #438674; font-weight: bold; }
+  .issue { grid-template-columns: 1fr 1fr; margin-top: 12px; }
+  .issue div { font-size: 8pt; }
   .footer { margin-top: 10px; padding-top: 5px; border-top: 1px solid #dce4df; color: #637579; font-size: 7.5pt; }
+  @media print {
+    body { background: #fff; }
+    .page { margin: 0; padding: 0; width: auto; min-height: 0; }
+    .page + .page { page-break-before: always; }
+  }
 </style>
 </head>
 <body>
-<header class="top">
-  <span class="date">12 October 2026</span>
-  <div class="eyebrow">Project Progress Snapshot</div>
-  <h1>Dashboard on Myself</h1>
-  <p class="subtitle">A personal KPI dashboard MVP: define goals, see current values, and build toward connected data sources.</p>
-</header>
-<section class="status">
-  <div class="pill"><b>Working foundation</b><span>Browser UI + FastAPI + PostgreSQL</span></div>
-  <div class="pill"><b>Core API</b><span>Health and KPI create/read/update/delete</span></div>
-  <div class="pill"><b>Backend tests</b><span>19 passed in latest run</span></div>
-</section>
-<h2>How the app fits together</h2>
-<div class="flow">
-  <div>Dashboard<br><small>HTML / CSS / JavaScript</small></div><span class="arrow">→</span>
-  <div>API client<br><small>fetch requests</small></div><span class="arrow">→</span>
-  <div>FastAPI<br><small>Python endpoints</small></div><span class="arrow">→</span>
-  <div>SQLAlchemy<br><small>database access</small></div><span class="arrow">→</span>
-  <div>PostgreSQL<br><small>persistent data</small></div>
-</div>
-<p>The browser sends KPI requests to the local API. The API validates them and reads or writes PostgreSQL. The frontend currently points to <b>http://127.0.0.1:8000</b>; this is local development configuration, not a deployed environment.</p>
-<div class="columns">
-  <section>
-    <h2>General data schema</h2>
-    <div class="schema">
-      <div><b>User</b><br>Owns dashboard data (currently one shared demo user).</div>
-      <div><b>MetricCatalog</b><br>Defines metric name, category, unit, and aggregation.</div>
-      <div><b>Goal</b><br>Stores the user's target, period, and metric reference.</div>
-      <div><b>Fact</b><br>Stores timestamped observed values and their source.</div>
-      <div><b>Connection</b><br>Designed to store external-provider connection/token metadata.</div>
-      <div><b>SyncRun</b><br>Designed to record connector sync status and results.</div>
+<main class="page">
+  <header class="top">
+    <span class="date">22 December 2026</span>
+    <div class="eyebrow">Project Status / Product Direction</div>
+    <h1>Dashboard on Myself</h1>
+    <p class="subtitle">A smartphone-first life-domain dashboard for tracking goals, habits, and personal progress.</p>
+  </header>
+  <section class="status">
+    <div class="pill"><b>Current stage</b><span>Working alpha; not release-ready</span></div>
+    <div class="pill"><b>Implemented</b><span>Life domains, monthly scores, KPI check-ins</span></div>
+    <div class="pill"><b>Backend tests</b><span>37 reported passing in Oct 2026*</span></div>
+  </section>
+  <h2>Product vision</h2>
+  <p>The home screen gives a quick overview of life domains such as Health &amp; Fitness, Productivity, Finance, Relationships, Household, and Other. Each domain can show a progress ring, score, and trend; opening it reveals its individual numeric KPIs and habits. The first release is intended to be a phone-friendly, installable Progressive Web App.</p>
+  <h2>What works today</h2>
+  <section class="columns">
+    <div class="panel">
+      <ul>
+        <li><b>Life domains:</b> predefined domains, with API support to rename and reorder them; KPIs can be assigned and existing records have a safe fallback domain.</li>
+        <li><b>Overview and detail:</b> browser screens show monthly domain summaries, KPI details, and recent check-in history.</li>
+        <li><b>Numeric KPIs:</b> create, read, update, and delete; target-based progress supports higher-is-better and lower-is-better directions.</li>
+      </ul>
     </div>
-    <p class="note">A KPI shown in the UI combines a Goal with its MetricCatalog details and latest Fact. DashboardLayout is also modeled for future saved widget configuration.</p>
+    <div class="panel">
+      <ul>
+        <li><b>Check-in KPIs:</b> daily, weekday, and anchored biweekly schedules with manual Yes/No answers; unanswered past scheduled days count as No.</li>
+        <li><b>Scores and trends:</b> monthly domain scores plus month-over-month and year-over-year changes in percentage points.</li>
+        <li><b>Technical base:</b> FastAPI, SQLAlchemy, PostgreSQL, versioned migrations, and a disposable-schema backend test setup.</li>
+      </ul>
+    </div>
   </section>
-  <section>
-    <h2>Set up and verified</h2>
-    <ul>
-      <li>Plain HTML/CSS/JavaScript dashboard with KPI cards and create/edit/delete form.</li>
-      <li>FastAPI health endpoint and KPI CRUD routes.</li>
-      <li>PostgreSQL persistence through SQLAlchemy and psycopg.</li>
-      <li>Live browser CRUD flow was validated against the API.</li>
-      <li>Tests use a disposable PostgreSQL schema per run; latest suite: 19 passed.</li>
-      <li>Mock API exists as a development fallback; current API URL is hardcoded locally.</li>
-    </ul>
+  <h2>Application flow</h2>
+  <div class="flow">
+    <div>Browser UI<br><small>HTML / CSS / JS</small></div><span class="arrow">&gt;</span>
+    <div>API client<br><small>fetch requests</small></div><span class="arrow">&gt;</span>
+    <div>FastAPI<br><small>application</small></div><span class="arrow">&gt;</span>
+    <div>SQLAlchemy<br><small>data access</small></div><span class="arrow">&gt;</span>
+    <div>PostgreSQL<br><small>persistent data</small></div>
+  </div>
+  <p class="warning"><b>Data safety:</b> the API still uses one shared demo account. Do not use it for private or real personal data until authentication and per-user access controls exist.</p>
+  <p class="note">*The README reports 37 backend regression tests passing as of October 2026; this snapshot does not claim a fresh test run. Repository checked 22 December 2026: main was clean and up to date with origin/main before this document update; code baseline is 7debfff (28 October 2026).</p>
+</main>
+<main class="page">
+  <h1 class="page-two-title">What comes next</h1>
+  <p>Prioritized work to turn the current alpha into a private, usable life-domain app MVP.</p>
+  <ol class="roadmap">
+    <li><b>Validate the phone experience.</b> Review the overview and domain-detail flows at real phone sizes; refine navigation and cover loading, empty, and API-error states.</li>
+    <li><b>Add frontend tests.</b> Test domain summaries, KPI CRUD, schedule configuration, check-in answers, and API success/failure states against the API contract.</li>
+    <li><b>Secure user data before real use.</b> Implement authentication and enforce ownership for every user-facing data operation; add tests proving users cannot access one another's domains, KPIs, facts, or check-ins.</li>
+    <li><b>Deploy the core app securely.</b> Make the API origin environment-configurable, deploy the frontend and API on reachable HTTPS origins, apply migrations, and verify production database configuration.</li>
+    <li><b>Make it installable and resilient.</b> Add the web app manifest, icons, service-worker caching, offline behavior, and clear recovery/error states.</li>
+    <li><b>Add reminders after the foundations.</b> Implement push subscriptions and reminder delivery only once authenticated accounts and HTTPS deployment are in place.</li>
+    <li><b>Pilot and harden.</b> Validate month-boundary scoring and history with sample data; establish backups, monitoring, and account recovery before a broader release.</li>
+  </ol>
+  <h2>Current blockers and scope boundaries</h2>
+  <ul>
+    <li><b>Shared demo account:</b> no real authentication or per-user data isolation yet; the app is not safe for private data.</li>
+    <li><b>Local development setup:</b> the frontend targets a local backend address; it is not reachable from another device as configured.</li>
+    <li><b>No PWA or push yet:</b> install assets, offline support, HTTPS deployment, and push reminders remain unimplemented.</li>
+    <li><b>Validation gap:</b> mobile-first behavior and frontend/API error states still need broader testing.</li>
+    <li><b>Integrations are not active features:</b> connector-related data structures are foundational only; no external provider currently imports data.</li>
+  </ul>
+  <section class="issue">
+    <div><b>Issue tracking</b>No open GitHub issues or pull requests were found for the repository on 22 December 2026.</div>
+    <div><b>Release posture</b>Working technical foundation; not yet a shippable or production-ready app.</div>
   </section>
-</div>
-<div class="columns">
-  <section>
-    <h2>Still missing / next</h2>
-    <ul>
-      <li>Real user accounts, authentication, and per-user data access.</li>
-      <li>External provider authorization, data import, scheduling, retries, and sync UI.</li>
-      <li>Production/staging configuration and a deployed hosting environment.</li>
-      <li>Frontend/API configuration that selects the API URL by environment.</li>
-      <li>Complete browser verification of loading and API-error states.</li>
-    </ul>
-  </section>
-  <section>
-    <h2>Current scope</h2>
-    <p>This is an alpha/MVP foundation, not yet a production service. Manual KPI CRUD and the backend data model are in place. Connector-related tables are groundwork only: no real connector currently imports user data.</p>
-    <p class="note">Near-term priorities: explain the backend/services and integrations; finish UI state checks; make API configuration deployment-ready; then design manual-versus-connector KPI behavior.</p>
-  </section>
-</div>
-<footer class="footer">Prepared from the current project files and a fresh backend test run. “Modeled” means database structure exists; it does not mean the corresponding user-facing integration is implemented.</footer>
+  <footer class="footer">Prepared from the project README, current source tree, repository state, and GitHub issue/PR list.</footer>
+</main>
 </body>
 </html>
