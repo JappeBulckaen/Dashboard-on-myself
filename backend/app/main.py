@@ -5,10 +5,14 @@ from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, field_validator, model_validator
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from jwt import PyJWKClientConnectionError, PyJWKClientError, PyJWTError
 
+from app.auth import get_auth0_runtime_config, verify_access_token
 from app.db import get_db
 from app.models import CheckIn, Fact, Goal, LifeDomain, MetricCatalog, User
 
@@ -20,6 +24,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+bearer_scheme = HTTPBearer(auto_error=False)
 
 DEFAULT_DOMAINS = (
     ("health_fitness", "Health & Fitness", 0),
@@ -145,6 +150,13 @@ class LifeDomainSummaryRead(BaseModel):
     kpis: list[DomainKpiSummaryRead]
 
 
+class Auth0ConfigRead(BaseModel):
+    enabled: bool
+    domain: Optional[str] = None
+    client_id: Optional[str] = None
+    audience: Optional[str] = None
+
+
 def ensure_default_domains(db: Session, user: User) -> None:
     existing_keys = set(
         db.execute(select(LifeDomain.key).where(LifeDomain.user_id == user.id)).scalars().all()
@@ -156,16 +168,87 @@ def ensure_default_domains(db: Session, user: User) -> None:
     ]
     if missing_domains:
         db.add_all(missing_domains)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            existing_keys = set(
+                db.execute(
+                    select(LifeDomain.key).where(LifeDomain.user_id == user.id)
+                ).scalars().all()
+            )
+            if not {key for key, _, _ in DEFAULT_DOMAINS}.issubset(existing_keys):
+                raise
 
 
-def get_demo_user(db: Session) -> User:
-    """Return the shared demo account, creating it the first time it is needed."""
-    user = db.execute(select(User).where(User.email == "demo@dashboard.local")).scalar_one_or_none()
+def get_current_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication is required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    auth_config = get_auth0_runtime_config()
+    if not auth_config["enabled"]:
+        raise HTTPException(
+            status_code=503,
+            detail="Auth0 is not configured on this API",
+        )
+
+    try:
+        claims = verify_access_token(
+            credentials.credentials,
+            auth_config["issuer"],
+            auth_config["audience"],
+        )
+    except PyJWKClientConnectionError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Authentication provider is temporarily unavailable",
+        ) from error
+    except (PyJWKClientError, PyJWTError) as error:
+        raise HTTPException(
+            status_code=401,
+            detail="Access token is invalid or expired",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from error
+
+    subject = claims["sub"]
+    user = db.execute(
+        select(User).where(
+            User.auth0_issuer == auth_config["issuer"],
+            User.auth0_subject == subject,
+        )
+    ).scalar_one_or_none()
     if user is None:
-        user = User(email="demo@dashboard.local", full_name="Demo User", is_active=True)
+        user = User(
+            auth0_issuer=auth_config["issuer"],
+            auth0_subject=subject,
+            is_active=True,
+        )
         db.add(user)
-        db.flush()
+        try:
+            db.flush()
+        except IntegrityError:
+            db.rollback()
+            user = db.execute(
+                select(User).where(
+                    User.auth0_issuer == auth_config["issuer"],
+                    User.auth0_subject == subject,
+                )
+            ).scalar_one_or_none()
+            if user is None:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Could not provision the authenticated account",
+                )
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="This account is inactive")
+
     ensure_default_domains(db, user)
     return user
 
@@ -301,11 +384,23 @@ def serialize_goal(db: Session, goal: Goal) -> dict[str, Any]:
             .limit(1)
         ).scalar_one_or_none()
     value = float(fact.value) if fact is not None else 0.0
-    unit = metric.default_unit if metric and metric.default_unit else (fact.unit if fact is not None else None)
+    unit = (
+        goal.unit
+        if goal.unit is not None
+        else (
+            metric.default_unit
+            if metric and metric.default_unit
+            else (fact.unit if fact is not None else None)
+        )
+    )
     return {
         "id": str(goal.id),
         "metric_type": goal.metric_type,
-        "name": metric.display_name if metric else goal.metric_type,
+        "name": (
+            goal.display_name
+            if goal.display_name is not None
+            else (metric.display_name if metric else goal.metric_type)
+        ),
         "domain_id": str(goal.domain_id),
         "domain_name": domain.name,
         "direction": goal.direction,
@@ -336,10 +431,24 @@ def health_check():
     return {"status": "ok"}
 
 
+@app.get("/api/auth/config", response_model=Auth0ConfigRead)
+def get_auth_config():
+    """Return only the public Auth0 client configuration needed by the browser."""
+    config = get_auth0_runtime_config()
+    return {
+        "enabled": config["enabled"],
+        "domain": config["domain"],
+        "client_id": config["client_id"],
+        "audience": config["audience"],
+    }
+
+
 @app.get("/api/domains", response_model=list[LifeDomainRead])
-def list_domains(db: Session = Depends(get_db)):
-    """List the demo user's life domains in their configured order."""
-    user = get_demo_user(db)
+def list_domains(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """List the authenticated user's life domains in their configured order."""
     domains = db.execute(
         select(LifeDomain)
         .where(LifeDomain.user_id == user.id)
@@ -353,10 +462,12 @@ def list_domains(db: Session = Depends(get_db)):
 
 @app.patch("/api/domains/{domain_id}", response_model=LifeDomainRead)
 def rename_domain(
-    domain_id: UUID, payload: LifeDomainUpdate, db: Session = Depends(get_db)
+    domain_id: UUID,
+    payload: LifeDomainUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
-    """Rename one of the demo user's life domains."""
-    user = get_demo_user(db)
+    """Rename one of the authenticated user's life domains."""
     domain = get_user_domain(db, user, domain_id)
     duplicate = db.execute(
         select(LifeDomain.id).where(
@@ -381,10 +492,11 @@ def rename_domain(
 
 @app.put("/api/domains/order", response_model=list[LifeDomainRead])
 def reorder_domains(
-    payload: LifeDomainOrderUpdate, db: Session = Depends(get_db)
+    payload: LifeDomainOrderUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
-    """Save a complete ordering of the demo user's life domains."""
-    user = get_demo_user(db)
+    """Save a complete ordering of the authenticated user's life domains."""
     domains = db.execute(
         select(LifeDomain).where(LifeDomain.user_id == user.id)
     ).scalars().all()
@@ -416,9 +528,12 @@ def reorder_domains(
 @app.get(
     "/api/domains/{domain_id}/summary", response_model=LifeDomainSummaryRead
 )
-def get_domain_summary(domain_id: UUID, db: Session = Depends(get_db)):
+def get_domain_summary(
+    domain_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
     """Summarize KPI progress for the last completed month and its comparisons."""
-    user = get_demo_user(db)
     domain = get_user_domain(db, user, domain_id)
     goals = db.execute(
         select(Goal)
@@ -580,16 +695,26 @@ def get_domain_summary(domain_id: UUID, db: Session = Depends(get_db)):
             {
                 "id": str(goal.id),
                 "metric_type": goal.metric_type,
-                "name": metric.display_name if metric else goal.metric_type,
+                "name": (
+                    goal.display_name
+                    if goal.display_name is not None
+                    else (metric.display_name if metric else goal.metric_type)
+                ),
                 "domain_id": str(domain.id),
                 "domain_name": domain.name,
                 "direction": goal.direction,
                 "value": float(fact.value) if fact is not None else 0.0,
                 "has_value": fact is not None,
                 "target": float(goal.target_value),
-                "unit": metric.default_unit
-                if metric and metric.default_unit
-                else (fact.unit if fact is not None else None),
+                "unit": (
+                    goal.unit
+                    if goal.unit is not None
+                    else (
+                        metric.default_unit
+                        if metric and metric.default_unit
+                        else (fact.unit if fact is not None else None)
+                    )
+                ),
                 "tracking_mode": goal.tracking_mode,
                 "checkin_cadence": goal.checkin_cadence,
                 "schedule_weekdays": goal.schedule_weekdays or [],
@@ -633,17 +758,22 @@ def get_domain_summary(domain_id: UUID, db: Session = Depends(get_db)):
 
 
 @app.get("/api/kpis", response_model=list[KpiRead])
-def list_kpis(db: Session = Depends(get_db)):
-    """List the demo user's goals as dashboard-ready KPI records."""
-    user = get_demo_user(db)
+def list_kpis(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """List the authenticated user's goals as dashboard-ready KPI records."""
     goals = db.execute(select(Goal).where(Goal.user_id == user.id)).scalars().all()
     return [serialize_goal(db, goal) for goal in goals]
 
 
 @app.post("/api/kpis", response_model=KpiRead)
-def create_kpi(payload: KpiCreate, db: Session = Depends(get_db)):
+def create_kpi(
+    payload: KpiCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
     """Create a metric definition and goal, plus an initial fact when supplied."""
-    user = get_demo_user(db)
     get_user_domain(db, user, payload.domain_id)
     metric_type = payload.metric_type or make_metric_type(payload.name)
     metric = db.get(MetricCatalog, metric_type)
@@ -678,6 +808,8 @@ def create_kpi(payload: KpiCreate, db: Session = Depends(get_db)):
         metric_type=metric_type,
         domain_id=payload.domain_id,
         target_value=payload.target,
+        display_name=payload.name,
+        unit=payload.unit,
         direction=payload.direction,
         tracking_mode=payload.tracking_mode,
         checkin_cadence=payload.checkin_cadence,
@@ -710,9 +842,13 @@ def create_kpi(payload: KpiCreate, db: Session = Depends(get_db)):
 
 
 @app.put("/api/kpis/{kpi_id}", response_model=KpiRead)
-def update_kpi(kpi_id: UUID, payload: KpiUpdate, db: Session = Depends(get_db)):
+def update_kpi(
+    kpi_id: UUID,
+    payload: KpiUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
     """Update the selected goal or its metric display metadata."""
-    user = get_demo_user(db)
     goal = get_user_goal(db, user, kpi_id)
 
     updated_fields = payload.model_fields_set
@@ -746,17 +882,13 @@ def update_kpi(kpi_id: UUID, payload: KpiUpdate, db: Session = Depends(get_db)):
         goal.direction = payload.direction
 
     if payload.name is not None:
-        metric = db.get(MetricCatalog, goal.metric_type)
-        if metric is not None:
-            metric.display_name = payload.name
+        goal.display_name = payload.name
 
     if payload.target is not None:
         goal.target_value = payload.target
 
     if payload.unit is not None:
-        metric = db.get(MetricCatalog, goal.metric_type)
-        if metric is not None:
-            metric.default_unit = payload.unit
+        goal.unit = payload.unit
 
     if "checkin_cadence" in updated_fields:
         goal.checkin_cadence = payload.checkin_cadence
@@ -771,10 +903,12 @@ def update_kpi(kpi_id: UUID, payload: KpiUpdate, db: Session = Depends(get_db)):
 
 @app.post("/api/kpis/{kpi_id}/checkins", response_model=CheckInDayRead)
 def set_kpi_checkin(
-    kpi_id: UUID, payload: CheckInCreate, db: Session = Depends(get_db)
+    kpi_id: UUID,
+    payload: CheckInCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
     """Record or correct a yes/no answer for a scheduled check-in date."""
-    user = get_demo_user(db)
     goal = get_user_goal(db, user, kpi_id)
     if goal.tracking_mode != "checkin":
         raise HTTPException(status_code=409, detail="This KPI does not use check-ins")
@@ -817,9 +951,12 @@ def set_kpi_checkin(
 
 
 @app.delete("/api/kpis/{kpi_id}")
-def delete_kpi(kpi_id: UUID, db: Session = Depends(get_db)):
-    """Delete a goal belonging to the shared demo user's dashboard."""
-    user = get_demo_user(db)
+def delete_kpi(
+    kpi_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Delete a goal belonging to the authenticated user's dashboard."""
     goal = get_user_goal(db, user, kpi_id)
     db.delete(goal)
     db.commit()

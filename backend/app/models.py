@@ -8,16 +8,22 @@ from app.db import Base
 
 
 class User(Base):
-    """A dashboard account; the current API creates a shared demo account on demand."""
+    """A dashboard account linked to an external authentication identity."""
 
     __tablename__ = "users"
 
     id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
-    email = Column(String(255), unique=True, nullable=False)
+    email = Column(String(255), unique=True, nullable=True)
     full_name = Column(String(255), nullable=True)
+    auth0_issuer = Column(String(255), nullable=True)
+    auth0_subject = Column(String(255), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
     is_active = Column(Boolean, nullable=False, default=True)
+
+    __table_args__ = (
+        UniqueConstraint("auth0_issuer", "auth0_subject", name="uq_users_auth0_identity"),
+    )
 
 
 class Connection(Base):
@@ -100,6 +106,8 @@ class Goal(Base):
     metric_type = Column(String(150), ForeignKey("metric_catalog.metric_type"), nullable=False)
     domain_id = Column(UUID(as_uuid=True), ForeignKey("life_domains.id", ondelete="RESTRICT"), nullable=False)
     target_value = Column(Numeric(precision=18, scale=6), nullable=False)
+    display_name = Column(String(200), nullable=True)
+    unit = Column(String(50), nullable=True)
     direction = Column(String(20), nullable=False)
     tracking_mode = Column(String(20), nullable=False, default="numeric")
     checkin_cadence = Column(String(20), nullable=True)

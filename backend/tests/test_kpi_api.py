@@ -5,8 +5,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.main import scheduled_checkin_dates
-from app.models import CheckIn, Fact, Goal
+from app.main import app, ensure_default_domains, get_current_user, scheduled_checkin_dates
+from app.models import CheckIn, Fact, Goal, User
 
 
 def test_local_frontend_origin_is_allowed_for_api_requests(client: TestClient) -> None:
@@ -347,7 +347,7 @@ def test_update_can_reassign_domain_and_direction(api_client: TestClient) -> Non
     assert response.json()["direction"] == "at_most"
 
 
-def test_create_rejects_domain_not_owned_by_demo_user(api_client: TestClient) -> None:
+def test_create_rejects_domain_not_owned_by_current_user(api_client: TestClient) -> None:
     payload = create_payload(api_client)
     payload["domain_id"] = str(uuid4())
 
@@ -356,6 +356,67 @@ def test_create_rejects_domain_not_owned_by_demo_user(api_client: TestClient) ->
     assert response.status_code == 404
     assert response.json()["detail"] == "Life domain not found"
 
+
+def test_kpi_access_and_editable_labels_are_isolated_by_user(
+    api_client: TestClient, db_session: Session
+) -> None:
+    shared_metric_type = f"shared.{uuid4().hex}"
+    owner_payload = create_payload(api_client)
+    owner_payload.update(
+        metric_type=shared_metric_type,
+        name="Owner label",
+        unit="owner unit",
+    )
+    owner_kpi = api_client.post("/api/kpis", json=owner_payload).json()
+
+    other_user = User(
+        auth0_issuer="https://pytest.auth0.com/",
+        auth0_subject="auth0|pytest-other",
+        is_active=True,
+    )
+    db_session.add(other_user)
+    db_session.flush()
+    ensure_default_domains(db_session, other_user)
+
+    app.dependency_overrides[get_current_user] = lambda: other_user
+    try:
+        other_payload = create_payload(api_client)
+        other_payload.update(
+            metric_type=shared_metric_type,
+            name="Other label",
+            unit="other unit",
+        )
+        other_kpi = api_client.post("/api/kpis", json=other_payload).json()
+        assert other_kpi["name"] == "Other label"
+        assert other_kpi["unit"] == "other unit"
+        assert api_client.get("/api/kpis").json() == [other_kpi]
+
+        inaccessible = api_client.put(
+            f"/api/kpis/{owner_kpi['id']}", json={"target": 1}
+        )
+        assert inaccessible.status_code == 404
+    finally:
+        app.dependency_overrides[get_current_user] = lambda: next(
+            user
+            for user in db_session.query(User).all()
+            if user.auth0_subject == "auth0|pytest-owner"
+        )
+
+    updated_owner = api_client.put(
+        f"/api/kpis/{owner_kpi['id']}",
+        json={"name": "Updated owner label", "unit": "updated unit"},
+    )
+    assert updated_owner.status_code == 200
+    assert updated_owner.json()["name"] == "Updated owner label"
+    assert updated_owner.json()["unit"] == "updated unit"
+
+    app.dependency_overrides[get_current_user] = lambda: other_user
+    try:
+        still_other = api_client.get("/api/kpis").json()[0]
+        assert still_other["name"] == "Other label"
+        assert still_other["unit"] == "other unit"
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
 
 def test_domain_summary_calculates_monthly_scores_and_trends(
     api_client: TestClient, db_session: Session

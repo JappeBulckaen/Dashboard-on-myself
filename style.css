@@ -90,6 +90,19 @@
     color: var(--text-muted);
   }
 
+  .auth-button{
+    border:1px solid var(--border);
+    border-radius:999px;
+    padding:7px 13px;
+    background:var(--surface);
+    color:var(--text);
+    font:inherit;
+    cursor:pointer;
+  }
+  .auth-button:hover{ border-color:var(--blue-2); }
+  .auth-button:focus-visible{ outline:2px solid var(--blue-2); outline-offset:3px; }
+  .auth-button:disabled{ opacity:.6; cursor:wait; }
+
   .avatar{
     width: 30px; height: 30px;
     border-radius: 50%;
@@ -496,6 +509,7 @@
     .detail-kpi-heading{ align-items:center; flex-direction:row; }
     .period-label{ margin-top:4px; }
     .back-button{ min-height:44px; padding:8px 0; }
+    .auth-button{ min-height:44px; }
     .btn{ min-height:44px; }
     .btn-delete{ min-height:44px; padding:8px; }
     .kpi-menu-btn{

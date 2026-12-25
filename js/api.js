@@ -6,62 +6,69 @@
 // DELETE currently returns { status: "deleted" }.
 const API_BASE = 'http://127.0.0.1:8000';
 
+async function apiRequest(path, options = {}){
+  const headers = new Headers(options.headers || {});
+  if (path !== '/api/auth/config'){
+    const token = await window.dashboardAuth.getAccessToken();
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const method = options.method || 'GET';
+  if (!res.ok) throw new Error(`${method} ${path} failed: ${res.status}`);
+  return res;
+}
+
 const api = {
+  async getAuthConfig(){
+    if (!API_BASE) return { enabled: false, domain: null, client_id: null, audience: null };
+    const res = await apiRequest('/api/auth/config');
+    return res.json();
+  },
   async listDomains(){
     if (!API_BASE) return mockApi.listDomains();
-    const res = await fetch(`${API_BASE}/api/domains`, { credentials: 'include' });
-    if (!res.ok) throw new Error(`GET /api/domains failed: ${res.status}`);
+    const res = await apiRequest('/api/domains');
     return res.json();
   },
   async getDomainSummary(id){
     if (!API_BASE) return mockApi.getDomainSummary(id);
-    const res = await fetch(`${API_BASE}/api/domains/${id}/summary`, { credentials: 'include' });
-    if (!res.ok) throw new Error(`GET /api/domains/${id}/summary failed: ${res.status}`);
+    const res = await apiRequest(`/api/domains/${id}/summary`);
     return res.json();
   },
   async list(){
     if (!API_BASE) return mockApi.list();
-    const res = await fetch(`${API_BASE}/api/kpis`, { credentials: 'include' });
-    if (!res.ok) throw new Error(`GET /api/kpis failed: ${res.status}`);
+    const res = await apiRequest('/api/kpis');
     return res.json();
   },
   async create(payload){
     if (!API_BASE) return mockApi.create(payload);
-    const res = await fetch(`${API_BASE}/api/kpis`, {
+    const res = await apiRequest('/api/kpis', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
       body: JSON.stringify(payload)
     });
-    if (!res.ok) throw new Error(`POST /api/kpis failed: ${res.status}`);
     return res.json();
   },
   async update(id, payload){
     if (!API_BASE) return mockApi.update(id, payload);
-    const res = await fetch(`${API_BASE}/api/kpis/${id}`, {
+    const res = await apiRequest(`/api/kpis/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
       body: JSON.stringify(payload)
     });
-    if (!res.ok) throw new Error(`PUT /api/kpis/${id} failed: ${res.status}`);
     return res.json();
   },
   async setCheckin(id, checkinDate, met){
     if (!API_BASE) return mockApi.setCheckin(id, checkinDate, met);
-    const res = await fetch(`${API_BASE}/api/kpis/${id}/checkins`, {
+    const res = await apiRequest(`/api/kpis/${id}/checkins`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
       body: JSON.stringify({ date: checkinDate, met })
     });
-    if (!res.ok) throw new Error(`POST /api/kpis/${id}/checkins failed: ${res.status}`);
     return res.json();
   },
   async remove(id){
     if (!API_BASE) return mockApi.remove(id);
-    const res = await fetch(`${API_BASE}/api/kpis/${id}`, { method: 'DELETE', credentials: 'include' });
-    if (!res.ok) throw new Error(`DELETE /api/kpis/${id} failed: ${res.status}`);
+    await apiRequest(`/api/kpis/${id}`, { method: 'DELETE' });
   }
 };
 

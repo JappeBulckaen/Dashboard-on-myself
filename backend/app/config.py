@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Optional
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -17,6 +18,9 @@ class Settings(BaseSettings):
     )
 
     database_url: str
+    auth0_domain: Optional[str] = None
+    auth0_client_id: Optional[str] = None
+    auth0_audience: Optional[str] = None
 
 
 @lru_cache

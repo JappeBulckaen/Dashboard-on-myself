@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import Base, get_db, normalize_database_url
-from app.main import app
+from app.main import app, ensure_default_domains, get_current_user
+from app.models import User
 
 
 def generate_test_schema_name() -> str:
@@ -95,12 +96,26 @@ def client() -> Iterator[TestClient]:
 
 @pytest.fixture
 def api_client(db_session: Session) -> Iterator[TestClient]:
+    user = User(
+        auth0_issuer="https://pytest.auth0.com/",
+        auth0_subject="auth0|pytest-owner",
+        is_active=True,
+    )
+    db_session.add(user)
+    db_session.flush()
+    ensure_default_domains(db_session, user)
+
     def override_get_db():
         yield db_session
 
+    def override_get_current_user():
+        return user
+
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_user] = override_get_current_user
     try:
         with TestClient(app) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(get_current_user, None)

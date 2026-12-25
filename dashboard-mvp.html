@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dashboard on Myself</title>
 <link rel="stylesheet" href="style.css">
-<script defer src="js/api.js"></script>     <!-- constants, fetch layer, mock backend -->
+<script defer src="https://cdn.auth0.com/js/auth0-spa-js/2.4/auth0-spa-js.production.js"></script>
+<script defer src="js/api.js"></script>     <!-- constants, authenticated fetch layer, mock backend -->
+<script defer src="js/auth.js"></script>    <!-- Auth0 browser sign-in and access-token lifecycle -->
 <script defer src="js/state.js"></script>   <!-- kpis[], editingId -->
 <script defer src="js/render.js"></script>  <!-- domain/KPI views and loadKpis() -->
 <script defer src="js/modal.js"></script>   <!-- modal open/close, form submit/delete -->
@@ -19,6 +21,7 @@
     <div class="topbar-right">
       <span id="today"></span>
       <div class="avatar"></div>
+      <button class="auth-button" id="authButton" type="button" hidden>Sign in</button>
     </div>
   </div>
 
