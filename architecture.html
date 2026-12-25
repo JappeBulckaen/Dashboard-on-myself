@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Dashboard on Myself | Architecture &amp; Roadmap</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #18233b;
+      --muted: #63708a;
+      --line: #dce3ee;
+      --paper: #fff;
+      --wash: #f5f7fb;
+      --blue: #4266d5;
+      --blue-soft: #edf1ff;
+      --green: #16866b;
+      --amber-soft: #fff4df;
+      --shadow: 0 16px 40px rgba(27, 45, 82, .07);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 80% 0, rgba(93, 127, 224, .11), transparent 36rem),
+        var(--wash);
+      color: var(--ink);
+      font: 16px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    a { color: var(--blue); }
+    .page { width: min(1120px, calc(100% - 40px)); margin: 0 auto; padding: 52px 0 72px; }
+    .eyebrow, .section-kicker {
+      color: var(--blue); font-size: .76rem; font-weight: 750;
+      letter-spacing: .12em; text-transform: uppercase;
+    }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { max-width: 800px; margin-bottom: 14px; font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.04; letter-spacing: -.045em; }
+    h2 { margin-bottom: 8px; font-size: clamp(1.45rem, 3vw, 2rem); letter-spacing: -.025em; }
+    h3 { margin-bottom: 8px; font-size: 1.05rem; }
+    .lede { max-width: 740px; color: var(--muted); font-size: 1.12rem; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 9px; margin: 24px 0 36px; }
+    .pill { padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.76); color: var(--muted); font-size: .82rem; }
+    .notice {
+      display: grid; grid-template-columns: auto 1fr; gap: 12px; padding: 17px 19px;
+      border: 1px solid #f0d6a7; border-radius: 15px; background: var(--amber-soft); color: #68400d;
+    }
+    .notice strong { display: block; margin-bottom: 2px; }
+    .notice p { margin: 0; }
+    .notice-mark { font-size: 1.2rem; line-height: 1.35; }
+    section { margin-top: 54px; }
+    .section-head { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+    .section-head p { max-width: 630px; margin-bottom: 0; color: var(--muted); }
+    .panel { padding: 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--paper); box-shadow: var(--shadow); }
+    .flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; gap: 12px; }
+    .flow-node { position: relative; min-width: 0; padding: 17px; border: 1px solid var(--line); border-radius: 15px; background: #fff; }
+    .flow-node:not(:last-child)::after {
+      position: absolute; z-index: 1; top: 50%; right: -14px; width: 15px; color: #8794ac;
+      content: "→"; font-size: 1.15rem; font-weight: 700; text-align: center; transform: translateY(-50%);
+    }
+    .flow-node.client { border-top: 3px solid #6b88e4; }
+    .flow-node.api { border-top: 3px solid var(--blue); }
+    .flow-node.service { border-top: 3px solid #8667cf; }
+    .flow-node.db { border-top: 3px solid var(--green); }
+    .flow-node h3 { margin-bottom: 5px; }
+    .flow-node p { margin-bottom: 0; color: var(--muted); font-size: .87rem; }
+    .node-tag { display: inline-block; margin-bottom: 10px; color: var(--muted); font-size: .7rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+    code { padding: 2px 5px; border-radius: 5px; background: #f0f3f9; color: #33415e; font: .86em/1.4 Consolas, "Courier New", monospace; overflow-wrap: anywhere; }
+    .interaction { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 15px; }
+    .interaction article { padding: 16px; border-radius: 13px; background: var(--wash); }
+    .interaction p { margin: 0; color: var(--muted); font-size: .88rem; }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 16px; color: var(--muted); font-size: .82rem; }
+    .legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); }
+    .dot.planned { background: #d39235; }
+    .dot.model { background: #98a3b5; }
+    .api-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 18px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-size: .75rem; letter-spacing: .07em; text-transform: uppercase; }
+    td { font-size: .9rem; }
+    td:first-child { white-space: nowrap; }
+    .small-note { margin: 13px 0 0; color: var(--muted); font-size: .86rem; }
+    .entity-map { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .entity { padding: 15px; border: 1px solid var(--line); border-radius: 13px; background: #fff; }
+    .entity h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .entity p { margin-bottom: 0; color: var(--muted); font-size: .86rem; }
+    .entity .relation { display: block; margin-top: 10px; color: var(--green); font-size: .76rem; font-weight: 700; }
+    .entity.inactive { border-style: dashed; background: #fafbfc; }
+    .entity.inactive h3 { color: #5d687a; }
+    .entity.inactive .relation { color: var(--muted); }
+    .milestones { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; counter-reset: milestone; }
+    .milestone { min-height: 185px; padding: 18px; border: 1px solid var(--line); border-radius: 15px; background: #fff; counter-increment: milestone; }
+    .milestone::before { display: block; margin-bottom: 17px; color: var(--blue); content: "0" counter(milestone); font-size: .8rem; font-weight: 800; letter-spacing: .1em; }
+    .milestone time { display: block; margin-bottom: 7px; color: var(--muted); font-size: .75rem; }
+    .milestone p { margin: 0; color: var(--muted); font-size: .87rem; }
+    .roadmap { display: grid; gap: 10px; }
+    .roadmap-item { display: grid; grid-template-columns: 180px 1fr; gap: 20px; padding: 17px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+    .roadmap-item strong { color: var(--blue); }
+    .roadmap-item p { margin: 0; color: var(--muted); }
+    .roadmap-item.current { border-color: #b8c5f3; background: var(--blue-soft); }
+    .footer { margin-top: 48px; padding-top: 19px; border-top: 1px solid var(--line); color: var(--muted); font-size: .84rem; }
+    @media (max-width: 850px) {
+      .flow { grid-template-columns: 1fr; }
+      .flow-node:not(:last-child)::after { top: auto; right: 50%; bottom: -17px; transform: translateX(50%) rotate(90deg); }
+      .api-grid { grid-template-columns: 1fr; }
+      .entity-map { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .milestones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .milestone:last-child { grid-column: 1 / -1; min-height: 0; }
+    }
+    @media (max-width: 560px) {
+      .page { width: min(100% - 28px, 1120px); padding-top: 34px; }
+      section { margin-top: 40px; }
+      .panel { padding: 17px; }
+      .section-head { display: block; }
+      .section-head p { margin-top: 9px; }
+      .interaction, .entity-map, .milestones { grid-template-columns: 1fr; }
+      .milestone, .milestone:last-child { grid-column: auto; min-height: 0; }
+      .roadmap-item { grid-template-columns: 1fr; gap: 5px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div class="eyebrow">Project map · updated 25 December 2026</div>
+      <h1>Dashboard on Myself</h1>
+      <p class="lede">A life-domain KPI dashboard, currently running as a local web frontend backed by a FastAPI service and PostgreSQL. This page separates what works today from what is only planned.</p>
+      <div class="meta-row" aria-label="Current technology">
+        <span class="pill">HTML · CSS · JavaScript</span>
+        <span class="pill">FastAPI · SQLAlchemy</span>
+        <span class="pill">PostgreSQL · Alembic</span>
+        <span class="pill">Local development</span>
+      </div>
+      <aside class="notice" aria-label="Important security limitation">
+        <span class="notice-mark" aria-hidden="true">!</span>
+        <p><strong>Development-only data boundary</strong>The API currently uses one shared demo account, not signed-in users. Do not put private or sensitive personal data in this setup. Authentication and per-user authorization are the first roadmap gate.</p>
+      </aside>
+    </header>
+
+    <section aria-labelledby="flow-title">
+      <div class="section-head">
+        <div><div class="section-kicker">01 · Runtime architecture</div><h2 id="flow-title">Services and interactions</h2></div>
+        <p>For a dashboard load, the browser fetches the domains and KPI list, then requests a monthly summary for each domain. The summary response drives scores, trends, and check-in history.</p>
+      </div>
+      <div class="panel">
+        <div class="flow" aria-label="Browser to database service flow">
+          <article class="flow-node client">
+            <span class="node-tag">Browser interface</span><h3><code>dashboard-mvp.html</code></h3>
+            <p>Overview, domain detail, KPI modal, and responsive styling.</p>
+          </article>
+          <article class="flow-node client">
+            <span class="node-tag">Frontend modules</span><h3><code>js/*.js</code></h3>
+            <p><code>main.js</code> starts load; <code>render.js</code> displays state; <code>modal.js</code> handles edits; <code>api.js</code> sends requests.</p>
+          </article>
+          <article class="flow-node api">
+            <span class="node-tag">HTTP interface</span><h3>FastAPI</h3>
+            <p><code>127.0.0.1:8000</code>. Local CORS allows the development frontend on port 5500.</p>
+          </article>
+          <article class="flow-node service">
+            <span class="node-tag">Application / data access</span><h3>Routes + SQLAlchemy</h3>
+            <p><code>backend/app/main.py</code> validates requests, scores progress, and queries models via a request-scoped DB session.</p>
+          </article>
+          <article class="flow-node db">
+            <span class="node-tag">Persistent storage</span><h3>PostgreSQL</h3>
+            <p>Configured by root <code>.env</code>; schema changes are managed by Alembic migrations.</p>
+          </article>
+        </div>
+        <div class="interaction">
+          <article><h3>Read / render</h3><p><code>loadKpis()</code> concurrently loads domains and KPIs, then loads each domain summary before rendering the overview or selected domain.</p></article>
+          <article><h3>Write / refresh</h3><p>Modal saves create or update KPIs; Yes/No controls record check-ins; delete removes a KPI. Successful writes reload dashboard data.</p></article>
+          <article><h3>Local mock option</h3><p>If <code>API_BASE</code> in <code>js/api.js</code> is empty, the same client uses an in-memory mock. Mock data is not persisted.</p></article>
+        </div>
+        <div class="legend" aria-label="Diagram legend">
+          <span><i class="dot"></i> Implemented interaction</span>
+          <span><i class="dot model"></i> Model/schema only or not connected to dashboard flow</span>
+          <span><i class="dot planned"></i> Planned work</span>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="interfaces-title">
+      <div class="section-head">
+        <div><div class="section-kicker">02 · Service contracts</div><h2 id="interfaces-title">API interfaces</h2></div>
+        <p>All API routes currently resolve the shared demo user. The client uses the implemented dashboard routes below; the domain-management routes are server-side only for now.</p>
+      </div>
+      <div class="api-grid">
+        <div class="panel table-wrap">
+          <table>
+            <thead><tr><th>Method</th><th>Route</th><th>Purpose</th><th>Client</th></tr></thead>
+            <tbody>
+              <tr><td><code>GET</code></td><td><code>/health</code></td><td>API liveness check.</td><td>External/manual</td></tr>
+              <tr><td><code>GET</code></td><td><code>/api/domains</code></td><td>List ordered life domains.</td><td>Yes</td></tr>
+              <tr><td><code>GET</code></td><td><code>/api/domains/{id}/summary</code></td><td>Last completed month scores, MoM/YoY deltas, KPI detail.</td><td>Yes</td></tr>
+              <tr><td><code>PATCH</code></td><td><code>/api/domains/{id}</code></td><td>Rename a domain.</td><td>No client method/UI</td></tr>
+              <tr><td><code>PUT</code></td><td><code>/api/domains/order</code></td><td>Set full domain order.</td><td>No client method/UI</td></tr>
+              <tr><td><code>GET</code></td><td><code>/api/kpis</code></td><td>List the demo user's KPIs.</td><td>Yes</td></tr>
+              <tr><td><code>POST</code></td><td><code>/api/kpis</code></td><td>Create numeric or scheduled check-in KPI.</td><td>Yes</td></tr>
+              <tr><td><code>PUT</code></td><td><code>/api/kpis/{id}</code></td><td>Update KPI name, target, domain, direction, unit, or schedule.</td><td>Yes</td></tr>
+              <tr><td><code>POST</code></td><td><code>/api/kpis/{id}/checkins</code></td><td>Record or correct a scheduled Yes/No answer.</td><td>Yes</td></tr>
+              <tr><td><code>DELETE</code></td><td><code>/api/kpis/{id}</code></td><td>Delete a KPI.</td><td>Yes</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h3>Scoring contract</h3>
+          <p><strong>Numeric:</strong> higher-is-better uses value ÷ target; lower-is-better uses target ÷ value. Scores are capped at 100%; zero for a lower-is-better metric scores 100%. The latest fact in each UTC calendar month is used.</p>
+          <p><strong>Check-ins:</strong> Yes answers ÷ scheduled dates in that month. Past unanswered scheduled dates count as No. Supported schedules are daily, weekdays, and start-date-anchored biweekly selections.</p>
+          <p><strong>Domain:</strong> equal-weight average of available KPI scores. Month-over-month compares the prior completed month; year-over-year compares the same month a year earlier. Deltas are percentage points.</p>
+          <p class="small-note">Monthly history is derived from <code>facts</code> and <code>checkins</code>; numeric KPI updates in the dashboard do not edit old facts.</p>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="data-title">
+      <div class="section-head">
+        <div><div class="section-kicker">03 · Data schema</div><h2 id="data-title">Core records and relationships</h2></div>
+        <p>Solid entities are part of the current KPI/dashboard data path. Dashed entities exist in the model but are not wired into a user-facing integration flow.</p>
+      </div>
+      <div class="panel">
+        <div class="entity-map">
+          <article class="entity"><h3>User</h3><p>Account identity and parent for user-owned records. Runtime routes currently select the shared demo account.</p><span class="relation">1 → many domains, goals, facts, check-ins</span></article>
+          <article class="entity"><h3>LifeDomain</h3><p>Key, name, order, and owning user. Six defaults are provisioned for the demo user.</p><span class="relation">1 → many goals/KPIs</span></article>
+          <article class="entity"><h3>Goal → KPI</h3><p>User's target and domain assignment; stores numeric/check-in mode, direction, and optional schedule.</p><span class="relation">many → 1 metric; 1 → many check-ins</span></article>
+          <article class="entity"><h3>MetricCatalog</h3><p>Metric name, category, unit, and aggregation metadata. A goal references a metric type.</p><span class="relation">1 → many goals and facts</span></article>
+          <article class="entity"><h3>Fact</h3><p>Timestamped numeric observation with source, value, and unit. Manual initial values are stored here.</p><span class="relation">Used for monthly numeric scoring</span></article>
+          <article class="entity"><h3>CheckIn</h3><p>One dated Yes/No answer per goal and date, ownership-constrained to its goal's user.</p><span class="relation">Used for schedule-based scoring/history</span></article>
+          <article class="entity inactive"><h3>Connection <span class="node-tag">Model only</span></h3><p>External-source and credential metadata. No integration flow is implemented.</p><span class="relation">Not connected to dashboard API</span></article>
+          <article class="entity inactive"><h3>SyncRun <span class="node-tag">Model only</span></h3><p>External import-run status and result fields. No sync service is implemented.</p><span class="relation">Not connected to dashboard API</span></article>
+          <article class="entity inactive"><h3>DashboardLayout <span class="node-tag">Model only</span></h3><p>Saved widget configuration associated with a user.</p><span class="relation">Not exposed in the current UI/API</span></article>
+        </div>
+        <p class="small-note">Schema source: <code>backend/app/models.py</code>. Migrations are in <code>backend/alembic/</code>. The model supports user ownership, but authentication and per-user request authorization are not implemented.</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="milestones-title">
+      <div class="section-head">
+        <div><div class="section-kicker">04 · What has been built</div><h2 id="milestones-title">Five major capability milestones</h2></div>
+        <p>Grouped by capability rather than counting small documentation and styling commits as features.</p>
+      </div>
+      <div class="milestones">
+        <article class="milestone"><time datetime="2026-10-18">18 October 2026</time><h3>Life-domain product pivot</h3><p>Shifted the concept from a KPI list to a personal life overview with domains, private-by-default ownership direction, and web-first distribution.</p></article>
+        <article class="milestone"><time datetime="2026-10-26">26 October 2026</time><h3>Domain foundation</h3><p>Added domain records, migration support, KPI-to-domain assignment, and the first domain overview/detail structure.</p></article>
+        <article class="milestone"><time datetime="2026-10-27">27 October 2026</time><h3>Monthly summary API</h3><p>Added score aggregation for completed months, numeric direction rules, and month-over-month/year-over-year comparisons.</p></article>
+        <article class="milestone"><time datetime="2026-10-28">28 October 2026</time><h3>Persistent check-in KPIs</h3><p>Added daily, weekday, and anchored biweekly schedules, saved Yes/No history, missed-day scoring, correction, and history display.</p></article>
+        <article class="milestone"><time datetime="2026-12-22">22 December 2026</time><h3>Mobile UX polish</h3><p>Improved touch targets and responsive behavior, clarified percentage-point trend labels, and added minimal scrollbar styling.</p></article>
+      </div>
+    </section>
+
+    <section aria-labelledby="roadmap-title">
+      <div class="section-head">
+        <div><div class="section-kicker">05 · Plan moving forward</div><h2 id="roadmap-title">Path to a safe private beta</h2></div>
+        <p>The current plan is web-first/PWA-first. The six-month window is a planning target, not a delivery promise or guaranteed store launch.</p>
+      </div>
+      <div class="roadmap">
+        <article class="roadmap-item current"><strong>Next · January 2027</strong><p>Replace demo access with authentication and enforce per-user ownership on every API route/query. Configure deployed API origins, use HTTPS, test cross-user isolation, and continue mobile validation.</p></article>
+        <article class="roadmap-item"><strong>February–March</strong><p>Add PWA manifest, icons, service-worker caching and clear offline/error states. Establish backups, monitoring, recovery, export/deletion. Pilot with a small group; avoid offline writes until sync/conflict rules are designed.</p></article>
+        <article class="roadmap-item"><strong>By end of March</strong><p>Test the PWA on iOS Safari and Android Chrome. Decide whether store distribution is justified; if so, prototype a Capacitor shell rather than committing to a native rewrite.</p></article>
+        <article class="roadmap-item"><strong>April–May</strong><p>Deepen the path user feedback supports. If needed, test packaged builds and only the required native capabilities. Validate recurring value before making billing decisions.</p></article>
+        <article class="roadmap-item"><strong>June · release gate</strong><p>Review stability, privacy, isolation, backups, support, account deletion, and billing if applicable. A private beta or store submission is conditional on readiness; approval and revenue are not assumed.</p></article>
+      </div>
+      <div class="panel" style="margin-top:16px">
+        <h3>Explicitly not in the current MVP</h3>
+        <p style="margin-bottom:0;color:var(--muted)">Authentication, PWA packaging/offline behavior, push reminders, external data sync, social features, and subscriptions are not implemented. Social sharing remains a possible v2 direction and must be opt-in, limited, and revocable.</p>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <p>For setup commands, testing notes, scoring details, and the full roadmap, continue to the <a href="README.md">README</a>. Update this map when a major service or service interaction changes; project guidance is in <code>.github/copilot-instructions.md</code>.</p>
+    </footer>
+  </main>
+</body>
+</html>
