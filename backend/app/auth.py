@@ -43,7 +43,9 @@ def get_jwks_client(issuer: str) -> PyJWKClient:
     return PyJWKClient(f"{issuer}.well-known/jwks.json", timeout=5)
 
 
-def verify_access_token(token: str, issuer: str, audience: str) -> dict[str, Any]:
+def verify_access_token(
+    token: str, issuer: str, audience: str, expected_client_id: str
+) -> dict[str, Any]:
     signing_key = get_jwks_client(issuer).get_signing_key_from_jwt(token).key
     claims = jwt.decode(
         token,
@@ -53,6 +55,12 @@ def verify_access_token(token: str, issuer: str, audience: str) -> dict[str, Any
         issuer=issuer,
         options={"require": ["exp", "iat", "sub", "iss", "aud"]},
     )
+    authorized_client_id = claims.get("azp")
+    if authorized_client_id is None:
+        authorized_client_id = claims.get("client_id")
+    if authorized_client_id != expected_client_id:
+        raise jwt.InvalidTokenError("Token was not issued to the configured client")
+
     subject = claims.get("sub")
     if not isinstance(subject, str) or not subject or len(subject) > 255:
         raise jwt.InvalidTokenError("Token subject is missing or invalid")

@@ -153,15 +153,15 @@
           </article>
           <article class="flow-node client">
             <span class="node-tag">Frontend modules</span><h3><code>js/*.js</code></h3>
-            <p><code>main.js</code> starts load; <code>auth.js</code> manages sign-in; <code>render.js</code> displays state; <code>api.js</code> adds bearer tokens.</p>
+            <p><code>main.js</code> starts load; <code>auth.js</code> manages sign-in; <code>render.js</code> displays state; <code>api.js</code> adds bearer tokens and reads the API origin from the page configuration.</p>
           </article>
           <article class="flow-node api">
             <span class="node-tag">Managed identity</span><h3>Auth0</h3>
-            <p>Authorization Code + PKCE login. The SPA SDK receives a signed access token; the browser sends it to the API.</p>
+            <p>Authorization Code + PKCE login. The SPA SDK receives a signed access token; the API verifies its audience and issuing client before using its subject.</p>
           </article>
           <article class="flow-node api">
             <span class="node-tag">HTTP interface</span><h3>FastAPI</h3>
-            <p><code>127.0.0.1:8000</code>. Verifies issuer, audience, expiry, and signature; maps token subject to an internal user.</p>
+            <p>API origin is configured in the page's <code>dashboard-api-base</code> meta tag. CORS allows the origins listed in backend <code>FRONTEND_ORIGINS</code>; token verification maps each subject to an internal user.</p>
           </article>
           <article class="flow-node service">
             <span class="node-tag">Application / data access</span><h3>Routes + SQLAlchemy</h3>
@@ -260,7 +260,7 @@
         <p>The current plan is web-first/PWA-first. The six-month window is a planning target, not a delivery promise or guaranteed store launch.</p>
       </div>
       <div class="roadmap">
-        <article class="roadmap-item current"><strong>Next · January 2027</strong><p>Configure the Auth0 SPA/API, verify login/logout and cross-user isolation with a real tenant, then deploy on HTTPS with an environment-specific API origin. Decide if/how any development demo records should be transferred.</p></article>
+        <article class="roadmap-item current"><strong>Next · January 2027</strong><p>Configure the Auth0 SPA/API, verify login/logout and cross-user isolation with a real tenant, then deploy on HTTPS using the configured API origin and CORS allowlist. Decide if/how any development demo records should be transferred.</p></article>
         <article class="roadmap-item"><strong>February–March</strong><p>Add PWA manifest, icons, service-worker caching and clear offline/error states. Establish backups, monitoring, recovery, export/deletion. Pilot with a small group; avoid offline writes until sync/conflict rules are designed.</p></article>
         <article class="roadmap-item"><strong>By end of March</strong><p>Test the PWA on iOS Safari and Android Chrome. Decide whether store distribution is justified; if so, prototype a Capacitor shell rather than committing to a native rewrite.</p></article>
         <article class="roadmap-item"><strong>April–May</strong><p>Deepen the path user feedback supports. If needed, test packaged builds and only the required native capabilities. Validate recurring value before making billing decisions.</p></article>

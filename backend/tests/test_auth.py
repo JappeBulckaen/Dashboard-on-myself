@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 
 import jwt
 import pytest
@@ -30,19 +31,23 @@ def signing_keys():
     return private_key, private_key.public_key()
 
 
-def signed_token(private_key, audience: str = "dashboard-api") -> str:
+def signed_token(
+    private_key,
+    audience: str = "dashboard-api",
+    authorized_client: Optional[str] = "dashboard-spa",
+    client_claim: str = "azp",
+) -> str:
     now = datetime.now(timezone.utc)
-    return jwt.encode(
-        {
-            "iss": "https://dashboard-test.auth0.com/",
-            "aud": audience,
-            "sub": "auth0|test-user",
-            "iat": now,
-            "exp": now + timedelta(minutes=5),
-        },
-        private_key,
-        algorithm="RS256",
-    )
+    claims = {
+        "iss": "https://dashboard-test.auth0.com/",
+        "aud": audience,
+        "sub": "auth0|test-user",
+        "iat": now,
+        "exp": now + timedelta(minutes=5),
+    }
+    if authorized_client is not None:
+        claims[client_claim] = authorized_client
+    return jwt.encode(claims, private_key, algorithm="RS256")
 
 
 def test_verified_subject_is_mapped_to_a_user_and_scoped_records(
@@ -59,6 +64,7 @@ def test_verified_subject_is_mapped_to_a_user_and_scoped_records(
             "enabled": True,
             "issuer": issuer,
             "audience": "dashboard-api",
+            "client_id": "dashboard-spa",
         },
     )
 
@@ -94,6 +100,7 @@ def test_verify_access_token_accepts_expected_issuer_and_audience(
         signed_token(private_key),
         "https://dashboard-test.auth0.com/",
         "dashboard-api",
+        "dashboard-spa",
     )
 
     assert claims["sub"] == "auth0|test-user"
@@ -112,6 +119,59 @@ def test_verify_access_token_rejects_wrong_audience(
             signed_token(private_key, audience="another-api"),
             "https://dashboard-test.auth0.com/",
             "dashboard-api",
+            "dashboard-spa",
+        )
+
+
+def test_verify_access_token_rejects_another_client(
+    monkeypatch: pytest.MonkeyPatch, signing_keys
+) -> None:
+    private_key, public_key = signing_keys
+    monkeypatch.setattr(
+        auth, "get_jwks_client", lambda issuer: FakeJwksClient(public_key)
+    )
+
+    with pytest.raises(jwt.InvalidTokenError, match="configured client"):
+        auth.verify_access_token(
+            signed_token(private_key, authorized_client="another-spa"),
+            "https://dashboard-test.auth0.com/",
+            "dashboard-api",
+            "dashboard-spa",
+        )
+
+
+def test_verify_access_token_accepts_rfc9068_client_id_claim(
+    monkeypatch: pytest.MonkeyPatch, signing_keys
+) -> None:
+    private_key, public_key = signing_keys
+    monkeypatch.setattr(
+        auth, "get_jwks_client", lambda issuer: FakeJwksClient(public_key)
+    )
+
+    claims = auth.verify_access_token(
+        signed_token(private_key, client_claim="client_id"),
+        "https://dashboard-test.auth0.com/",
+        "dashboard-api",
+        "dashboard-spa",
+    )
+
+    assert claims["client_id"] == "dashboard-spa"
+
+
+def test_verify_access_token_rejects_missing_client_claim(
+    monkeypatch: pytest.MonkeyPatch, signing_keys
+) -> None:
+    private_key, public_key = signing_keys
+    monkeypatch.setattr(
+        auth, "get_jwks_client", lambda issuer: FakeJwksClient(public_key)
+    )
+
+    with pytest.raises(jwt.InvalidTokenError, match="configured client"):
+        auth.verify_access_token(
+            signed_token(private_key, authorized_client=None),
+            "https://dashboard-test.auth0.com/",
+            "dashboard-api",
+            "dashboard-spa",
         )
 
 
@@ -127,6 +187,7 @@ def test_verify_access_token_rejects_non_rs256_algorithm(
             "iss": "https://dashboard-test.auth0.com/",
             "aud": "dashboard-api",
             "sub": "auth0|test-user",
+            "azp": "dashboard-spa",
             "iat": datetime.now(timezone.utc),
             "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
         },
@@ -139,4 +200,5 @@ def test_verify_access_token_rejects_non_rs256_algorithm(
             token,
             "https://dashboard-test.auth0.com/",
             "dashboard-api",
+            "dashboard-spa",
         )

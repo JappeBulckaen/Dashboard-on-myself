@@ -13,13 +13,14 @@ from sqlalchemy.orm import Session
 from jwt import PyJWKClientConnectionError, PyJWKClientError, PyJWTError
 
 from app.auth import get_auth0_runtime_config, verify_access_token
+from app.config import get_settings
 from app.db import get_db
 from app.models import CheckIn, Fact, Goal, LifeDomain, MetricCatalog, User
 
 app = FastAPI(title="Dashboard on Myself API")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:5500", "http://localhost:5500"],
+    allow_origins=get_settings().frontend_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -204,6 +205,7 @@ def get_current_user(
             credentials.credentials,
             auth_config["issuer"],
             auth_config["audience"],
+            auth_config["client_id"],
         )
     except PyJWKClientConnectionError as error:
         raise HTTPException(

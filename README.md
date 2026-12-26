@@ -4,9 +4,9 @@ A personal KPI dashboard MVP. The frontend displays KPI values and targets; a Fa
 
 ## Project Status
 
-The frontend and backend foundations are in place. The frontend is configured to connect to a local FastAPI backend; an in-memory mock API remains available by clearing `API_BASE` in `js/api.js`. The browser uses Auth0's SPA SDK to sign users in and sends access tokens to protected API routes.
+The frontend and backend foundations are in place. The frontend's API origin is configured in the `dashboard-api-base` meta tag in `dashboard-mvp.html`; the backend's allowed browser origins are configured with `FRONTEND_ORIGINS`. An in-memory mock API remains available by leaving the meta tag empty. The browser uses Auth0's SPA SDK to sign users in and sends access tokens to protected API routes.
 
-The API verifies Auth0 access-token signatures, issuer, audience, expiry, and subject, then scopes dashboard records to the mapped internal user. Auth0 tenant settings are still required for a live browser sign-in. The regression suite uses a disposable PostgreSQL schema created per run, so each test session uses a clean, isolated dataset without needing a separate `TEST_DATABASE_URL`.
+The API verifies Auth0 access-token signatures, issuer, audience, expiry, subject, and the authorized client ID (`azp`, or `client_id` for the RFC 9068 token profile), then scopes dashboard records to the mapped internal user. Auth0 tenant settings are still required for a live browser sign-in. The regression suite uses a disposable PostgreSQL schema created per run, so each test session uses a clean, isolated dataset without needing a separate `TEST_DATABASE_URL`.
 
 The PostgreSQL URL normalization bug was also fixed: the app and tests now convert a raw `postgresql://...` URL to `postgresql+psycopg://...` when needed, which avoids the `ModuleNotFoundError: No module named 'psycopg2'` issue during engine creation.
 
@@ -66,7 +66,7 @@ Store subscriptions also affect architecture and economics. If paid digital feat
 
 This sequence is an estimate, not a promise. The primary goal is a safe, useful private beta; a public paid launch is not a prerequisite or guaranteed outcome.
 
-1. **January - secure the private alpha.** The v1 ownership boundary is documented: each account accesses only its own data, with no social sharing. The API now verifies Auth0 access tokens and scopes dashboard queries by internal user; finish tenant setup and live login/isolation checks. Make the API origin environment-configurable, deploy the frontend and API over HTTPS, and test that one user cannot access another user's data. Continue phone-sized UI validation and add focused frontend/API tests.
+1. **January - secure the private alpha.** The v1 ownership boundary is documented: each account accesses only its own data, with no social sharing. The API now verifies Auth0 access tokens and scopes dashboard queries by internal user; finish tenant setup and live login/isolation checks. Set the page's API origin and backend CORS allowlist for the deployed HTTPS origins, deploy, and test that one user cannot access another user's data. Continue phone-sized UI validation and add focused frontend/API tests.
 2. **February-March - make the web app installable and pilot it.** Add the PWA manifest, icons, and a service worker with clear offline and error states. Avoid offline writes until their synchronization and conflict behavior are designed. Add operational basics such as backups, monitoring, account recovery, and user data export/deletion. Invite a small group to use the app and measure whether the core overview and check-ins lead to repeat use.
 3. **By the end of March - make a distribution decision.** Test the PWA on real iOS Safari and Android Chrome devices. If store presence is a real user or business requirement, build a small Capacitor proof of concept and test its login, navigation, and notification needs. Prefer the PWA if it meets user needs; do not commit to a native rewrite without evidence.
 4. **April-May - deepen the chosen path.** Continue improving the PWA if it serves the beta. If store distribution is justified, package the web experience with Capacitor, implement only the required native integrations (for example, push notifications and deep links), and test through private iOS and Android release channels. Validate a pricing hypothesis before building subscriptions; if subscriptions are justified, design cross-platform entitlements and implement billing in line with the applicable store rules.
@@ -133,7 +133,7 @@ Create an Auth0 **Single Page Application** and an Auth0 **API**. Set the API si
 - `http://127.0.0.1:5500/dashboard-mvp.html`
 - `http://localhost:5500/dashboard-mvp.html`
 
-Add `http://127.0.0.1:5500` and `http://localhost:5500` as allowed web origins, then put the tenant domain, SPA client ID, and API identifier in `.env` as `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, and `AUTH0_AUDIENCE`. The client ID is public; **do not add an Auth0 client secret to the SPA or commit it**. The API returns only those public client settings from `/api/auth/config`.
+Add `http://127.0.0.1:5500` and `http://localhost:5500` as allowed web origins, then put the tenant domain, SPA client ID, API identifier, and local frontend origins in `.env` as `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_AUDIENCE`, and `FRONTEND_ORIGINS`. For deployment, add the deployed frontend URL to Auth0's allowed callback, logout, and web-origin lists; set `FRONTEND_ORIGINS` to a JSON array containing that exact origin; and update the `dashboard-api-base` meta tag to the deployed API origin. The client ID is public; **do not add an Auth0 client secret to the SPA or commit it**. The API returns only those public client settings from `/api/auth/config`.
 
 Existing shared demo data is not automatically assigned to the first person who signs in. That avoids silently making one account the owner of data intended for development/testing.
 
@@ -164,7 +164,7 @@ With the backend running, serve the frontend from the project root so browser re
 python -m http.server 5500 --bind 127.0.0.1
 ```
 
-Open `http://127.0.0.1:5500/dashboard-mvp.html`. `js/api.js` is configured for the local FastAPI backend at `http://127.0.0.1:8000`; clear `API_BASE` to use the in-memory mock instead.
+Open `http://127.0.0.1:5500/dashboard-mvp.html`. `dashboard-mvp.html` points to the local FastAPI backend at `http://127.0.0.1:8000`; clear the `dashboard-api-base` meta tag's `content` value to use the in-memory mock instead.
 
 To load the requested five-week examples into the shared demo account, apply the schema migration first, then run this explicitly from `backend`:
 
@@ -203,7 +203,7 @@ The VS Code task **Run Backend Tests** runs the suite with the project's virtual
 
 A numeric KPI response contains `id`, `metric_type`, `name`, `domain_id`, `domain_name`, `direction`, `value`, `has_value`, `target`, and `unit`. `has_value` distinguishes an actual zero reading from a KPI with no recorded value yet. For a check-in KPI, create with `tracking_mode: "checkin"`, a cadence (`daily`, `weekdays`, or `biweekly`), and a `schedule_start_date`; biweekly KPIs also require selected weekdays numbered Monday=0 through Sunday=6. Existing KPIs default to numeric tracking.
 
-Except for `GET /health` and the public `GET /api/auth/config`, API routes require `Authorization: Bearer <Auth0 access token>`. The API validates the Auth0 issuer, API audience, signature, expiry, and subject. It maps the verified subject to an internal user and never accepts a user ID from the browser as the authorization identity.
+Except for `GET /health` and the public `GET /api/auth/config`, API routes require `Authorization: Bearer <Auth0 access token>`. The API validates the Auth0 issuer, API audience, signature, expiry, subject, and authorized client ID (`azp` in Auth0's default token profile or `client_id` in RFC 9068). It maps the verified subject to an internal user and never accepts a user ID from the browser as the authorization identity.
 
 The domain summary selects the latest numeric fact for each KPI within each completed UTC calendar month. A check-in KPI is scored as Yes answers divided by scheduled dates in that calendar month; past unanswered scheduled dates count as No. The domain averages available KPI scores equally and reports MoM/YoY score differences in percentage points. Numeric progress is capped at 100%; a zero value for an `at_most` KPI scores 100%.
 

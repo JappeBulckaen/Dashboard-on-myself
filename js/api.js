@@ -4,7 +4,10 @@
 // Check-in answers use POST /api/kpis/{id}/checkins with a date and Yes/No result.
 // PUT accepts KPI fields and check-in schedule updates.
 // DELETE currently returns { status: "deleted" }.
-const API_BASE = 'http://127.0.0.1:8000';
+const apiBaseSetting = document.querySelector('meta[name="dashboard-api-base"]');
+const API_BASE = apiBaseSetting
+  ? apiBaseSetting.content.trim()
+  : 'http://127.0.0.1:8000';
 
 async function apiRequest(path, options = {}){
   const headers = new Headers(options.headers || {});

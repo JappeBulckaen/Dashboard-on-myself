@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     auth0_domain: Optional[str] = None
     auth0_client_id: Optional[str] = None
     auth0_audience: Optional[str] = None
+    frontend_origins: list[str] = [
+        "http://127.0.0.1:5500",
+        "http://localhost:5500",
+    ]
 
 
 @lru_cache
