@@ -6,7 +6,7 @@ A personal KPI dashboard MVP. The frontend displays KPI values and targets; a Fa
 
 The frontend and backend foundations are in place. The frontend's API origin is configured in the `dashboard-api-base` meta tag in `dashboard-mvp.html`; the backend's allowed browser origins are configured with `FRONTEND_ORIGINS`. An in-memory mock API remains available by leaving the meta tag empty. The browser uses Auth0's SPA SDK to sign users in and sends access tokens to protected API routes.
 
-The API verifies Auth0 access-token signatures, issuer, audience, expiry, subject, and the authorized client ID (`azp`, or `client_id` for the RFC 9068 token profile), then scopes dashboard records to the mapped internal user. Auth0 tenant settings are still required for a live browser sign-in. The regression suite uses a disposable PostgreSQL schema created per run, so each test session uses a clean, isolated dataset without needing a separate `TEST_DATABASE_URL`.
+The API verifies Auth0 access-token signatures, issuer, audience, expiry, subject, and the authorized client ID (`azp`, or `client_id` for the RFC 9068 token profile), then scopes dashboard records to the mapped internal user. The Auth0 tenant, SPA/API identifiers, local callback URLs, and user-delegated API access are configured. Local sign-in and first-account setup have been verified: the new account loads six default domains and starts with no KPIs. The local development database is at Alembic revision `20261225_02`. Cross-user isolation and deployed HTTPS checks are still required before relying on personal data. The regression suite uses a disposable PostgreSQL schema created per run, so each test session uses a clean, isolated dataset without needing a separate `TEST_DATABASE_URL`.
 
 The PostgreSQL URL normalization bug was also fixed: the app and tests now convert a raw `postgresql://...` URL to `postgresql+psycopg://...` when needed, which avoids the `ModuleNotFoundError: No module named 'psycopg2'` issue during engine creation.
 
@@ -14,19 +14,20 @@ For a visual map of the current services, API interfaces, data relationships, fe
 
 ### MVP Readiness
 
-The project is a working technical foundation, but it is not yet a shippable life-domain app MVP. The browser page has a life-domain overview and numeric/check-in KPI detail views, backed by monthly domain summaries. Check-in KPIs support daily, weekday, and start-date-anchored biweekly schedules, with manual Yes/No answers. API routes now require an Auth0 access token and isolate data by user. Configure and test a real Auth0 tenant, and deploy over HTTPS, before relying on it with personal data. Legacy shared demo records are not automatically assigned to a signing-in account. Push notifications are not implemented.
+The project is a working technical foundation, but it is not yet a shippable life-domain app MVP. The browser page has a life-domain overview and numeric/check-in KPI detail views, backed by monthly domain summaries. Check-in KPIs support daily, weekday, and start-date-anchored biweekly schedules, with manual Yes/No answers. API routes require an Auth0 access token and isolate data by user; local sign-in and initial account setup work. Complete cross-user isolation checks and deploy over HTTPS before relying on it with personal data. Legacy shared demo records are not automatically assigned to a signing-in account. Push notifications are not implemented.
 
 The page can be opened in a browser today, but it is not yet installable as a Progressive Web App. A PWA still needs a web app manifest, app icons, HTTPS deployment, and service-worker behavior for caching/offline handling. The frontend also points to a local backend address during development, which is not reachable as-is from another device.
 
 MVP work remaining:
 
-- Configure the Auth0 SPA/API, verify the full sign-in flow and cross-user isolation on the deployed HTTPS origins, and decide how (or whether) to move development demo records into a real account.
+- Verify isolation with at least two Auth0 accounts, repeat sign-in and ownership checks on deployed HTTPS origins, and decide how (or whether) to move development demo records into a real account.
+- Plan a welcoming first-run experience: ask users for a preferred display name and use it in the header greeting; offer first-time users a choice to create their first KPI or take a short guided tour, with a way to skip. Persist onboarding state per user across visits and devices. Before implementation, decide whether skipping dismisses onboarding permanently or allows a later reminder.
 - Refine and validate the mobile-first overview and domain-detail experience on real phone-sized screens.
 - Prepare PWA installation assets and offline/error states, then deploy the frontend and API on secure, reachable origins.
 - Expand frontend/mobile tests and pilot with sample data; address backups, monitoring, and account recovery before a broader public release.
 - Add push reminders only after authenticated user flows and deployed HTTPS origins are in place.
 
-The backend foundation and API pass the current regression suite (44 tests). The six-month roadmap below is a planning target, not a delivery commitment: aim for a secure private beta and a store-distribution decision, with a store submission only if the product and release-readiness gates are met. A paid public launch or revenue within that period is not assumed.
+The backend foundation and API pass the current regression suite (47 tests). The six-month roadmap below is a planning target, not a delivery commitment: aim for a secure private beta and a store-distribution decision, with a store submission only if the product and release-readiness gates are met. A paid public launch or revenue within that period is not assumed.
 
 ## Planned Product Pivot: Life-Domain Overview
 
@@ -66,7 +67,7 @@ Store subscriptions also affect architecture and economics. If paid digital feat
 
 This sequence is an estimate, not a promise. The primary goal is a safe, useful private beta; a public paid launch is not a prerequisite or guaranteed outcome.
 
-1. **January - secure the private alpha.** The v1 ownership boundary is documented: each account accesses only its own data, with no social sharing. The API now verifies Auth0 access tokens and scopes dashboard queries by internal user; finish tenant setup and live login/isolation checks. Set the page's API origin and backend CORS allowlist for the deployed HTTPS origins, deploy, and test that one user cannot access another user's data. Continue phone-sized UI validation and add focused frontend/API tests.
+1. **January - secure the private alpha.** The v1 ownership boundary is documented: each account accesses only its own data, with no social sharing. Auth0 tenant setup and local sign-in are complete; the API verifies access tokens and scopes dashboard queries by internal user. Next, test isolation with at least two accounts, configure the page API origin and backend CORS allowlist for deployed HTTPS origins, and verify ownership there. Decide whether development demo records should be transferred. Continue phone-sized UI validation and add focused frontend/API tests.
 2. **February-March - make the web app installable and pilot it.** Add the PWA manifest, icons, and a service worker with clear offline and error states. Avoid offline writes until their synchronization and conflict behavior are designed. Add operational basics such as backups, monitoring, account recovery, and user data export/deletion. Invite a small group to use the app and measure whether the core overview and check-ins lead to repeat use.
 3. **By the end of March - make a distribution decision.** Test the PWA on real iOS Safari and Android Chrome devices. If store presence is a real user or business requirement, build a small Capacitor proof of concept and test its login, navigation, and notification needs. Prefer the PWA if it meets user needs; do not commit to a native rewrite without evidence.
 4. **April-May - deepen the chosen path.** Continue improving the PWA if it serves the beta. If store distribution is justified, package the web experience with Capacitor, implement only the required native integrations (for example, push notifications and deep links), and test through private iOS and Android release channels. Validate a pricing hypothesis before building subscriptions; if subscriptions are justified, design cross-platform entitlements and implement billing in line with the applicable store rules.
@@ -87,7 +88,7 @@ The initial implementation slice adds life domains, requires a domain and progre
 9. Add scheduled yes/no check-ins as dated records and include them in progress calculations. The first daily, weekday, and biweekly schedules plus manual answers are implemented. Add push subscriptions and reminders after the core PWA and authenticated user flows are in place.
 10. Expand backend and frontend tests for domain assignment, score aggregation, trends, check-in history, user-data isolation, and the new mobile flows; pilot with sample data before relying on migrated real data.
 
-The existing PostgreSQL setup, FastAPI service, SQLAlchemy models, KPI CRUD, facts, and goals are intended to be retained and evolved rather than replaced. Auth0-backed user mapping and per-user API scoping are implemented, but live tenant configuration and HTTPS deployment must be completed before storing real personal data. Keep legacy demo records out of personal accounts unless a deliberate transfer is approved. Push notifications also require a secure deployed origin.
+The existing PostgreSQL setup, FastAPI service, SQLAlchemy models, KPI CRUD, facts, and goals are intended to be retained and evolved rather than replaced. Auth0-backed user mapping and per-user API scoping are implemented, and local sign-in is verified; cross-user isolation on a deployed HTTPS setup must be completed before relying on personal data. Keep legacy demo records out of personal accounts unless a deliberate transfer is approved. Push notifications also require a secure deployed origin.
 
 ## Project Structure
 
@@ -134,6 +135,8 @@ Create an Auth0 **Single Page Application** and an Auth0 **API**. Set the API si
 - `http://localhost:5500/dashboard-mvp.html`
 
 Add `http://127.0.0.1:5500` and `http://localhost:5500` as allowed web origins, then put the tenant domain, SPA client ID, API identifier, and local frontend origins in `.env` as `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_AUDIENCE`, and `FRONTEND_ORIGINS`. For deployment, add the deployed frontend URL to Auth0's allowed callback, logout, and web-origin lists; set `FRONTEND_ORIGINS` to a JSON array containing that exact origin; and update the `dashboard-api-base` meta tag to the deployed API origin. The client ID is public; **do not add an Auth0 client secret to the SPA or commit it**. The API returns only those public client settings from `/api/auth/config`.
+
+The dashboard uses user-delegated Authorization Code + PKCE, not machine-to-machine access. In the Auth0 API's **Application Access Policy**, allow user-delegated access for the SPA. If the policy is set to per-app authorization, grant user-delegated access to the SPA application; machine-to-machine access is not needed for this dashboard.
 
 Existing shared demo data is not automatically assigned to the first person who signs in. That avoids silently making one account the owner of data intended for development/testing.
 
@@ -213,7 +216,8 @@ The database models cover users, life domains, metric definitions, recorded fact
 
 ## Known Limitations
 
-- The frontend uses mock data unless `API_BASE` is configured.
-- A live Auth0 tenant must be configured in `.env` before browser sign-in works. Never put the Auth0 client secret in browser code.
+- The frontend uses mock data when the `dashboard-api-base` meta tag in `dashboard-mvp.html` is empty; the checked-in page points to the local API.
+- The local Auth0 sign-in flow works, but cross-user isolation and production HTTPS origins are not yet verified. Never put an Auth0 client secret in browser code.
+- Preferred-name capture and the first-login choice to create a KPI or take a short tour are planned but not implemented. The user chose to persist onboarding per account; whether a skipped onboarding should reappear later remains undecided.
 - Existing records under the legacy shared demo account are not automatically transferred to the first authenticated user.
 - The VS Code backend tasks currently contain machine-specific paths and may need adjustment to work on another computer.
